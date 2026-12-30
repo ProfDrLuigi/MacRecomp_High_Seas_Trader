@@ -142,11 +142,7 @@ void Game::dos(U fn){
         while(index<files.size()&&files[index])index++;
         if(trace)fprintf(stderr,"open %s %s\n",name.c_str(),writing?"write":"read");
         if(name.empty()||index==files.size()){error(4);return;}
-#ifdef _WIN32
-        auto fp=_wfopen(target.c_str(),fn==0x3c?L"wb+":writing?L"rb+":L"rb");
-#else
         auto fp=fopen(target.c_str(),fn==0x3c?"wb+":writing?"rb+":"rb");
-#endif
         if(!fp){error(2);return;}
         files[index]=fp;r[0]=index;return;
     }

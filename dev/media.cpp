@@ -5,12 +5,7 @@
 #include <array>
 #include <cstring>
 
-#if defined(__APPLE__)
 #include <CommonCrypto/CommonDigest.h>
-#elif defined(_WIN32)
-#include <windows.h>
-#include <bcrypt.h>
-#endif
 
 namespace hst {
 namespace fs=std::filesystem;
@@ -20,36 +15,20 @@ static const Entry entries[] = {
 #include "entries.inc"
 };
 
-#ifndef __ANDROID__
 static void verify(std::ifstream& file) {
     std::array<unsigned char,32> digest{};
     std::vector<unsigned char> chunk(1024*1024);
-#ifdef __APPLE__
     CC_SHA256_CTX hash;
     CC_SHA256_Init(&hash);
     while(file.read(reinterpret_cast<char*>(chunk.data()),chunk.size()) || file.gcount())
         CC_SHA256_Update(&hash,chunk.data(),CC_LONG(file.gcount()));
     CC_SHA256_Final(digest.data(),&hash);
-#elif defined(_WIN32)
-    BCRYPT_ALG_HANDLE alg=nullptr;
-    BCRYPT_HASH_HANDLE hash=nullptr;
-    if(BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0)
-        throw std::runtime_error("SHA-256 unavailable");
-    bool ok=BCryptCreateHash(alg,&hash,nullptr,0,nullptr,0,0)>=0;
-    while(ok && (file.read(reinterpret_cast<char*>(chunk.data()),chunk.size()) || file.gcount()))
-        ok=BCryptHashData(hash,chunk.data(),ULONG(file.gcount()),0)>=0;
-    if(ok)ok=BCryptFinishHash(hash,digest.data(),digest.size(),0)>=0;
-    if(hash)BCryptDestroyHash(hash);
-    BCryptCloseAlgorithmProvider(alg,0);
-    if(!ok)throw std::runtime_error("Cannot verify disc");
-#endif
     const char* digits="0123456789abcdef";
     std::string hex;
     for(auto byte:digest){hex+=digits[byte>>4];hex+=digits[byte&15];}
     if(hex!=isoDigest)throw std::runtime_error("Select the English High Seas Trader 1.1 HST.ISO.");
     file.clear();
 }
-#endif
 
 // The ISO hash pins the bound LE loader, its two objects and their fixups.
 static void unpackProgram(std::ifstream& file,const Path& dest) {
@@ -98,9 +77,7 @@ void install(const Path& iso,const Path& home) {
     if(fs::file_size(iso)!=imageSize)throw std::runtime_error("Select the English High Seas Trader 1.1 HST.ISO.");
     std::ifstream file(iso,std::ios::binary);
     if(!file)throw std::runtime_error("Cannot open HST.ISO");
-#ifndef __ANDROID__
     verify(file);
-#endif
     fs::create_directories(home);
     const auto temp=home/"importing";
     fs::create_directories(temp);

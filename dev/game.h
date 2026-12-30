@@ -29,6 +29,5 @@ class AudioDevice {
 public:
     explicit AudioDevice(Session&);
     ~AudioDevice();
-    void pump();
 };
 }
